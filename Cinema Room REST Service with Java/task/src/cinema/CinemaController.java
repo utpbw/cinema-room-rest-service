@@ -1,31 +1,43 @@
 package cinema;
 
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
 
 /**
- * REST controller exposing cinema room endpoints.
+ * REST controller exposing cinema room endpoints for seat listing and ticket purchase.
  */
 @RestController
 public class CinemaController {
 
-    private static final int ROWS = 9;
-    private static final int COLUMNS = 9;
+    private final CinemaService cinemaService;
 
-    /**
-     * Returns the cinema room layout with all available seats.
-     */
+    public CinemaController(CinemaService cinemaService) {
+        this.cinemaService = cinemaService;
+    }
+
+    /** Returns the cinema room layout with all currently available seats. */
     @GetMapping("/seats")
     public CinemaRoom getSeats() {
-        List<Seat> seats = new ArrayList<>();
-        for (int row = 1; row <= ROWS; row++) {
-            for (int col = 1; col <= COLUMNS; col++) {
-                seats.add(new Seat(row, col));
-            }
+        return new CinemaRoom(CinemaService.ROWS, CinemaService.COLUMNS, cinemaService.getAvailableSeats());
+    }
+
+    /** Purchases the ticket for the specified seat, returning the seat with its price. */
+    @PostMapping("/purchase")
+    public ResponseEntity<?> purchase(@RequestBody Map<String, Integer> body) {
+        int row = body.getOrDefault("row", 0);
+        int column = body.getOrDefault("column", 0);
+        try {
+            Seat seat = cinemaService.purchase(row, column);
+            return ResponseEntity.ok(seat);
+        } catch (SeatOutOfBoundsException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
+        } catch (SeatAlreadyPurchasedException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ErrorResponse(e.getMessage()));
         }
-        return new CinemaRoom(ROWS, COLUMNS, seats);
     }
 }
